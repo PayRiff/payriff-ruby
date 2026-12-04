@@ -51,7 +51,7 @@ class MockServer
   end
 
   def client(**options)
-    Payriff::Client.new(app_key: "app-key", merchant_id: "ES1000000", base_url: url, **options)
+    Payriff::Client.new(secret_key: "secret-key", merchant_id: "ES1000000", base_url: url, **options)
   end
 
   private

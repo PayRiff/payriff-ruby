@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Documented `client_secret` on the create-order response, set when the application has an active
+  publishable key. The value was already returned.
+- The app key is now called the secret key: `Payriff::Client.new(secret_key: ...)`. `app_key:` still
+  works but prints a deprecation warning.
+- Added the `:ksa` region for Saudi Arabia. `:saudi` still works but is deprecated.
+
 ## 0.2.0 (unreleased)
 
 - Added: Saudi Arabia support via `Payriff::Client.new(..., region: :saudi)`. It uses

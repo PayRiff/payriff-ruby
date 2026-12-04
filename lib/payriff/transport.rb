@@ -11,9 +11,9 @@ module Payriff
       IOError, SystemCallError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, EOFError
     ].freeze
 
-    def initialize(base_url:, app_key:, merchant_id:, timeout:, open_timeout:)
+    def initialize(base_url:, secret_key:, merchant_id:, timeout:, open_timeout:)
       @base_uri = URI(base_url.to_s.chomp("/"))
-      @app_key = app_key
+      @secret_key = secret_key
       @merchant_id = merchant_id
       @timeout = timeout
       @open_timeout = open_timeout
@@ -40,7 +40,7 @@ module Payriff
       request = Net::HTTPGenericRequest.new(method, !payload.nil?, true, uri)
       request["Accept"] = accept
       request["User-Agent"] = "payriff-ruby/#{VERSION}"
-      request["Authorization"] = @app_key
+      request["Authorization"] = @secret_key
       (headers || {}).each { |name, value| request[name] = value.to_s unless value.nil? || value.to_s.empty? }
       if payload
         request["Content-Type"] = "application/json"

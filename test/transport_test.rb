@@ -19,7 +19,7 @@ class TransportTest < PayriffTest
     @server.client.orders.get("ORD-1")
 
     headers = @server.last.headers
-    assert_equal "app-key", headers["authorization"]
+    assert_equal "secret-key", headers["authorization"]
     assert_equal "payriff-ruby/#{Payriff::VERSION}", headers["user-agent"]
     assert_equal "application/json", headers["accept"]
     refute headers.key?("content-type")
@@ -128,7 +128,7 @@ class TransportTest < PayriffTest
   end
 
   def test_connection_failure_raises_connection_error
-    client = Payriff::Client.new(app_key: "app-key", base_url: "http://127.0.0.1:1")
+    client = Payriff::Client.new(secret_key: "secret-key", base_url: "http://127.0.0.1:1")
 
     error = assert_raises(Payriff::ConnectionError) { client.orders.get("ORD-1") }
 
@@ -136,15 +136,16 @@ class TransportTest < PayriffTest
   end
 
   def test_timeout_raises_connection_error
-    client = Payriff::Client.new(app_key: "app-key", base_url: "http://10.255.255.1", open_timeout: 0.05)
+    client = Payriff::Client.new(secret_key: "secret-key", base_url: "http://10.255.255.1", open_timeout: 0.05)
 
     assert_raises(Payriff::ConnectionError) { client.orders.get("ORD-1") }
   end
 
   def test_client_validation
-    assert_equal "app_key is required", assert_raises(ArgumentError) { Payriff::Client.new(app_key: " ") }.message
+    assert_equal "secret_key is required", assert_raises(ArgumentError) { Payriff::Client.new(secret_key: " ") }.message
+    assert_equal "secret_key is required", assert_raises(ArgumentError) { Payriff::Client.new }.message
 
-    client = Payriff::Client.new(app_key: "k")
+    client = Payriff::Client.new(secret_key: "k")
     %i[orders payments cards transactions payouts invoices].each { |s| refute_nil client.public_send(s) }
     refute_includes client.inspect, "k\""
   end

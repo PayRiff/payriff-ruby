@@ -21,7 +21,7 @@ Then run `bundle install`, or install it directly with `gem install payriff`.
 ```ruby
 require "payriff"
 
-payriff = Payriff::Client.new(app_key: ENV.fetch("PAYRIFF_APP_KEY"))
+payriff = Payriff::Client.new(secret_key: ENV.fetch("PAYRIFF_SECRET_KEY"))
 
 order = payriff.orders.create(
   amount: "10.00",
@@ -43,27 +43,29 @@ Create one `Payriff::Client` and reuse it.
 
 | Argument | Required | Default | Notes |
 |---|---|---|---|
-| `app_key:` | yes | — | Application key from the Payriff dashboard. |
+| `secret_key:` | yes | — | Secret key from the Payriff dashboard. |
 | `merchant_id:` | for payouts and invoices | — | Merchant ID (e.g. `ES1000000`). |
 | `timeout:` | no | `60` | Read/write timeout in seconds. Bank operations can take tens of seconds. |
 | `open_timeout:` | no | `10` | Connection timeout in seconds. |
-| `region:` | no | `:azerbaijan` | API region: `:azerbaijan` or `:saudi`. Sets the base URL and the default currency. |
+| `region:` | no | `:azerbaijan` | API region: `:azerbaijan` or `:ksa`. Sets the base URL and the default currency. |
 | `base_url:` | no | from `region:` | Override the API URL, e.g. for testing. The currency still comes from `region:`. |
 
-Keep the app key in an environment variable or secret store. Never commit it.
+Keep the secret key in an environment variable or secret store. Never commit it.
+Versions before 0.3.0 called it the app key; `app_key:` still works but prints a deprecation warning.
 
-### Saudi Arabia
+### Saudi Arabia (KSA)
 
 ```ruby
-payriff = Payriff::Client.new(app_key: ENV.fetch("PAYRIFF_APP_KEY"), region: :saudi)
+payriff = Payriff::Client.new(secret_key: ENV.fetch("PAYRIFF_SECRET_KEY"), region: :ksa)
 ```
 
 | Region | API | Default currency |
 |---|---|---|
 | `:azerbaijan` | `https://api.payriff.com` | `AZN` |
-| `:saudi` | `https://api.gccpay.sa` | `SAR` |
+| `:ksa` | `https://api.gccpay.sa` | `SAR` |
 
-Use the app key from the dashboard of the same region (`dashboard.gccpay.sa` for Saudi Arabia).
+Use the secret key from the dashboard of the same region (`dashboard.gccpay.sa` for KSA).
+`:saudi` still works but is deprecated; use `:ksa`.
 A `currency:` passed on a request always wins over the region default.
 
 ## Orders
@@ -88,6 +90,10 @@ payriff.orders.expire(created.order_id)                    # cancel an unpaid or
 
 receipt_pdf = payriff.orders.download_receipt(created.order_id)
 ```
+
+`created.client_secret` is set only when the application has an active publishable key; otherwise it
+is `nil`. Pass it with the order ID to the Payriff web or mobile SDK, which takes the payment in the
+customer's browser or app. Treat it as a secret: don't log it or put it in URLs.
 
 `payment_status` is a string such as `"APPROVED"`, `"DECLINED"`, `"PREAUTH_APPROVED"` or `"REFUNDED"`.
 Enum arguments also accept symbols (`language: :az`).
@@ -143,7 +149,7 @@ page.content.each { |tx| puts "#{tx.order_id} #{tx.amount}" }
 Payouts require `merchant_id` on the client.
 
 ```ruby
-payriff = Payriff::Client.new(app_key: ENV.fetch("PAYRIFF_APP_KEY"), merchant_id: ENV.fetch("PAYRIFF_MERCHANT_ID"))
+payriff = Payriff::Client.new(secret_key: ENV.fetch("PAYRIFF_SECRET_KEY"), merchant_id: ENV.fetch("PAYRIFF_MERCHANT_ID"))
 
 masked_name = payriff.payouts.check_cardholder("4169741330151979")   # e.g. "J*** D**"
 
@@ -208,7 +214,7 @@ and `response_id` (quote it when contacting support).
 
 | Exception | When |
 |---|---|
-| `Payriff::AuthenticationError` | App key rejected (`14010`, `14013`, `14014`, `14015`) |
+| `Payriff::AuthenticationError` | Secret key rejected (`14010`, `14013`, `14014`, `14015`) |
 | `Payriff::ValidationError` | Invalid request (`15400` or HTTP 400) |
 | `Payriff::RequestRejectedError` | Business refusal (`01000`), e.g. application under review |
 | `Payriff::InsufficientBalanceError` | Not enough wallet balance for a payout (`01200`) |

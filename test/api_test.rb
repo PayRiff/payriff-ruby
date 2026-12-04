@@ -16,7 +16,7 @@ class OrdersTest < PayriffTest
   def test_create_sends_body_and_rrn_header
     @server.ok("POST", "/api/v3/orders", {
       "orderId" => "ORD-1", "paymentUrl" => "https://pay.payriff.com/ORD-1", "transactionId" => 77,
-      "comissionRate" => 2.5, "amount" => 10.0, "fee" => 0.25, "totalAmount" => 10.25
+      "comissionRate" => 2.5, "amount" => 10.0, "fee" => 0.25, "totalAmount" => 10.25, "clientSecret" => "pr_cs_v1_abc"
     })
 
     response = @server.client.orders.create(
@@ -35,17 +35,19 @@ class OrdersTest < PayriffTest
     assert_equal({ "amount" => 10.0, "currency" => "AZN", "language" => "AZ", "operation" => "PURCHASE",
                    "description" => "Order #1", "callbackUrl" => "https://shop.az/cb",
                    "installment" => { "type" => "BIRKART", "period" => "PERIOD_3" }, "metadata" => { "cartId" => "c-9" } }, sent.json)
-    assert_equal ["ORD-1", "https://pay.payriff.com/ORD-1", 77, 2.5, 10.25],
-                 [response.order_id, response.payment_url, response.transaction_id, response.commission_rate, response.total_amount]
+    assert_equal ["ORD-1", "https://pay.payriff.com/ORD-1", 77, 2.5, 10.25, "pr_cs_v1_abc"],
+                 [response.order_id, response.payment_url, response.transaction_id, response.commission_rate, response.total_amount,
+                  response.client_secret]
   end
 
   def test_create_omits_rrn_header_and_empty_maps
     @server.ok("POST", "/api/v3/orders", { "orderId" => "ORD-1" })
 
-    @server.client.orders.create(amount: 1, metadata: {})
+    response = @server.client.orders.create(amount: 1, metadata: {})
 
     refute @server.last.headers.key?("x-request-rrn")
     assert_equal({ "amount" => 1.0, "currency" => "AZN", "operation" => "PURCHASE" }, @server.last.json)
+    assert_nil response.client_secret
   end
 
   def test_create_rejects_missing_or_invalid_amount
@@ -255,14 +257,21 @@ class RegionTest < PayriffTest
   end
 
   def test_regions_map_to_base_url
-    assert_equal "https://api.payriff.com", base_url(Payriff::Client.new(app_key: "k"))
-    assert_equal "https://api.gccpay.sa", base_url(Payriff::Client.new(app_key: "k", region: :saudi))
-    assert_equal "https://api.gccpay.sa", base_url(Payriff::Client.new(app_key: "k", region: "saudi"))
-    assert_equal "unknown region: ksa", assert_raises(ArgumentError) { Payriff::Client.new(app_key: "k", region: :ksa) }.message
+    assert_equal "https://api.payriff.com", base_url(Payriff::Client.new(secret_key: "k"))
+    [:ksa, "ksa", :saudi, "saudi"].each do |region|
+      assert_equal "https://api.gccpay.sa", base_url(Payriff::Client.new(secret_key: "k", region: region))
+    end
+    assert_equal "unknown region: mars", assert_raises(ArgumentError) { Payriff::Client.new(secret_key: "k", region: :mars) }.message
   end
 
-  def test_saudi_defaults_to_sar
-    client = @server.client(region: :saudi)
+  def test_deprecated_app_key_still_works
+    client = nil
+    assert_output(nil, /app_key is deprecated; use secret_key/) { client = Payriff::Client.new(app_key: "k") }
+    refute_nil client.orders
+  end
+
+  def test_ksa_defaults_to_sar
+    client = @server.client(region: :ksa)
 
     @server.ok("POST", "/api/v3/orders", { "orderId" => "ORD-1" })
     client.orders.create(amount: 1)
@@ -280,7 +289,7 @@ class RegionTest < PayriffTest
   def test_explicit_currency_wins_over_region
     @server.ok("POST", "/api/v3/orders", { "orderId" => "ORD-1" })
 
-    @server.client(region: :saudi).orders.create(amount: 1, currency: "USD")
+    @server.client(region: :ksa).orders.create(amount: 1, currency: "USD")
 
     assert_equal "USD", @server.last.json["currency"]
   end
